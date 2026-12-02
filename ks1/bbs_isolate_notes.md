@@ -2,8 +2,8 @@
 
 Unmatched/ambiguous BBS events continue; official games without BBS go to exclusions (`missing_bbs_identity`). Duplicate BBS-to-one-game, schema change, and truncation stay hard errors.
 
-Status 2026-12-01 13:42 UTC operator cycle:
-- Latest scheduled run 46656481073 success (started 13:27:16Z, updated 13:37:57Z, ingest ~10min). Artifacts: ks1-daily-46656481073, ks1-nightly-46656481073, ks1-loss-patterns, mlb-research-ingestion. Previous schedule 46647509128 success ~12:34Z. No CRON_GAP. Recent schedule runs all success. No recent failures requiring isolate-skip.
+Status 2026-12-02 15:35 UTC operator cycle:
+- Latest scheduled run 46914308782 in_progress (started 15:25:02Z). Previous completed schedule 46902996052 success (started 14:28:31Z, updated 14:48:43Z, ~20min). Artifacts: ks1-daily-46902996052, ks1-nightly-46902996052, ks1-loss-patterns, mlb-research-ingestion. No CRON_GAP. Recent schedule runs all success. No recent failures requiring isolate-skip.
 - Isolate-skip already committed on this branch. bbs_degrade present. Do not merge without approval.
 - PR 710 open non-draft (serving gates, SCHEMA extensions for p_lgb/pick_status/selection_reason). PR 711 draft (2stackMLB shadow-only). PR 712 closed/merged (watchdog; do not activate).
 - ACCURACY available: official Brier 0.2375 / n=250 / new_grades=0 (from ks1-nightly report.json). ledger_rows=250. Status no_new_final_grades.
