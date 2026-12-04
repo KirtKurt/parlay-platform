@@ -44,18 +44,20 @@ def degraded_odds_capture(receipt):
     return {"payload": payload, "receipt": stamped}
 
 
-def bbs_rate_limited(receipt):
-    """429 cannot supply BBS identities. Do not kill official scoring."""
+def bbs_transient_unavailable(receipt):
+    """429 or 5xx cannot supply BBS identities. Do not kill official scoring."""
     return (isinstance(receipt, dict) and receipt.get("provider") == "bbs"
-            and receipt.get("status") == 429)
+            and receipt.get("status") in (429, 500, 502, 503, 504))
 
 
 def degraded_bbs_capture(receipt):
     """Empty BBS catalogue. Official games without BBS become exclusions."""
     payload = {"data": []}
+    status = receipt.get("status", 429)
+    reason = "bbs_rate_limited" if status == 429 else "bbs_transient_unavailable"
     stamped = {**receipt, "as_of": datetime.now(timezone.utc).isoformat(),
                "sha256": hashlib.sha256(encode(payload)).hexdigest(),
-               "degraded": "bbs_rate_limited", "status": 429}
+               "degraded": reason, "status": status}
     return {"payload": payload, "receipt": stamped}
 
 
@@ -183,7 +185,7 @@ def capture(target_date, output):
         bbs = bbs_catalogue(target_date, official_games, os.environ.get('BBS_API_KEY'))
         (output / 'bbs.json').write_bytes(encode(bbs)); print(json.dumps(bbs['receipt']))
     except ProviderFailure as exc:
-        if bbs_rate_limited(exc.receipt):
+        if bbs_transient_unavailable(exc.receipt):
             value = degraded_bbs_capture(exc.receipt)
             (output / 'bbs.json').write_bytes(encode(value))
             print(json.dumps(value['receipt']))
