@@ -12,7 +12,7 @@ export function PaidPreviewGate({
   children,
   title = 'Members see the full board',
   message = 'Create an account or log in to unlock the complete line movement, rankings, build logic, and game-level signal detail.',
-  teaser = 'Launch promo: 5 days free. Free preview includes slate count, high-level signals, and sample movement. Full movement and ranked combinations unlock after registration.'
+  teaser = 'Launch promo: 5 days free. Free preview includes slate count and high-level signals. Full movement and ranked combinations unlock after registration.'
 }: PaidPreviewGateProps) {
   return (
     <section style={{ position: 'relative', marginTop: 8 }}>
