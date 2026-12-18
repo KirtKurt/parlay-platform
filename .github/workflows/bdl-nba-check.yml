@@ -1,0 +1,60 @@
+name: BALLDONTLIE NBA access check
+on:
+  push:
+    branches: ['inqis/bdl-nba-check-20261218']
+    paths: ['.github/workflows/bdl-nba-check.yml']
+  workflow_dispatch:
+permissions: {}
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    steps:
+      - name: Check NBA odds and Fanatics coverage
+        env:
+          BDL_API_KEY: ${{ secrets.BDL_API_KEY }}
+        shell: python
+        run: |
+          import datetime, http.client, json, os, urllib.parse, zoneinfo
+
+          key = os.environ.get("BDL_API_KEY", "").strip()
+          if not key:
+              raise SystemExit("BDL_API_KEY is missing or unavailable to this job")
+          today = datetime.datetime.now(zoneinfo.ZoneInfo("America/New_York")).date()
+          params = {"dates[]": str(today), "include_alternates": "true", "per_page": 100}
+          rows = []
+          for page in range(5):
+              conn = http.client.HTTPSConnection("api.balldontlie.io", timeout=15)
+              try:
+                  conn.request("GET", "/v2/odds?" + urllib.parse.urlencode(params),
+                               headers={"Authorization": key})
+                  response = conn.getresponse()
+                  if response.status != 200:
+                      raise SystemExit(f"NBA odds HTTP {response.status}. Check credentials, tier or quota.")
+                  payload = json.load(response)
+              finally:
+                  conn.close()
+              if not isinstance(payload.get("data"), list):
+                  raise SystemExit("Unexpected odds response")
+              rows.extend(payload["data"])
+              cursor = payload.get("meta", {}).get("next_cursor")
+              if cursor is None:
+                  break
+              params["cursor"] = cursor
+          else:
+              raise SystemExit("Pagination incomplete at five calls")
+          fan = [r for r in rows if r.get("vendor") == "fanatics"]
+          priced = [r for r in fan if all(r.get(k) is not None for k in
+                    ("total_value", "total_over_odds", "total_under_odds"))]
+          alts = sum(len(r.get("alternate_totals") or []) for r in fan)
+          report = (f"NBA odds HTTP 200 for {today} ET. Rows {len(rows)}, "
+                    f"vendors {len({r['vendor'] for r in rows})}, "
+                    f"Fanatics games {len({r['game_id'] for r in fan})}, "
+                    f"priced main totals {len(priced)}, alternate totals {alts}.")
+          print(report)
+          with open(os.environ["GITHUB_STEP_SUMMARY"], "a") as out:
+              print(report, file=out)
+          if not priced:
+              print("::warning::No priced Fanatics main totals found for this date.")
+          if not alts:
+              print("::warning::No Fanatics alternate totals returned for this date.")
