@@ -20,6 +20,28 @@ jobs:
           key = os.environ.get("BDL_API_KEY", "").strip()
           if not key:
               raise SystemExit("BDL_API_KEY is missing or unavailable to this job")
+          if key.lower().startswith("bearer "):
+              key = key[7:].strip()
+          if not key.isascii() or not key.isprintable() or " " in key:
+              raise SystemExit("BDL check: unexpected key formatting")
+          for name, path in [("teams", "/v1/teams"), ("subscriptions", "/account/v1/subscriptions")]:
+              conn = http.client.HTTPSConnection("api.balldontlie.io", timeout=15)
+              try:
+                  conn.request("GET", path, headers={"Authorization": key})
+                  response = conn.getresponse()
+                  print(f"BDL check {name} HTTP {response.status}")
+                  if response.status == 200 and name == "subscriptions":
+                      for row in json.load(response)["data"]:
+                          tier = row.get("tier")
+                          if row.get("sport") == "nba" or tier in ("all_access_v3", "all_access"):
+                              label = {"free":"Free", "paid":"All-Star", "paid_plus":"GOAT",
+                                       "all_access_v3":"All-Access", "all_access":"All-Access"}.get(tier, "unknown")
+                              status = row.get("status")
+                              if status not in ("active","trialing","inactive","canceled","past_due","unpaid"):
+                                  status = "unspecified"
+                              print(f"BDL check NBA plan {label} ({status})")
+              finally:
+                  conn.close()
           today = datetime.datetime.now(zoneinfo.ZoneInfo("America/New_York")).date()
           params = {"dates[]": str(today), "include_alternates": "true", "per_page": 100}
           rows = []
