@@ -190,3 +190,18 @@ def test_observed_september16_ten_minute_mismatch_is_not_time_rewritten():
     assert result == {} and cw.bbs_ids == {} and cw.game_time_adjustments == []
     assert cw.bbs_identity_exclusions[0]['official_candidate_game_ids'] == ['823576']
     assert (game, event) == original
+
+
+def test_bbs_transient_failure_degrades_to_empty_catalogue():
+    """503/5xx and 429 must not kill the slate; official games without BBS are exclusions."""
+    from ks1.live_inputs import bbs_transient_failure, degraded_bbs_capture
+    receipt_503 = {"provider": "bbs", "status": 503, "body_shape": {"error": "str"}}
+    receipt_429 = {"provider": "bbs", "status": 429}
+    assert bbs_transient_failure(receipt_503)
+    assert bbs_transient_failure(receipt_429)
+    assert not bbs_transient_failure({"provider": "bbs", "status": 200})
+    assert not bbs_transient_failure({"provider": "odds", "status": 503})
+    degraded = degraded_bbs_capture(receipt_503)
+    assert degraded["payload"] == {"data": []}
+    assert degraded["receipt"]["degraded"] == "bbs_unavailable"
+    assert degraded["receipt"]["status"] == 503
