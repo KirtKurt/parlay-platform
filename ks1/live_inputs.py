@@ -44,10 +44,11 @@ def degraded_odds_capture(receipt):
     return {"payload": payload, "receipt": stamped}
 
 
-def bbs_rate_limited(receipt):
-    """429 cannot supply BBS identities. Do not kill official scoring."""
+def bbs_transient(receipt):
+    """429 or 5xx cannot supply BBS identities. Do not kill official scoring."""
+    status = receipt.get("status") if isinstance(receipt, dict) else None
     return (isinstance(receipt, dict) and receipt.get("provider") == "bbs"
-            and receipt.get("status") == 429)
+            and (status == 429 or (isinstance(status, int) and status >= 500) or status in ("NETWORK_ERROR", "BBS_API_KEY_MISSING")))
 
 
 def degraded_bbs_capture(receipt):
@@ -55,7 +56,7 @@ def degraded_bbs_capture(receipt):
     payload = {"data": []}
     stamped = {**receipt, "as_of": datetime.now(timezone.utc).isoformat(),
                "sha256": hashlib.sha256(encode(payload)).hexdigest(),
-               "degraded": "bbs_rate_limited", "status": 429}
+               "degraded": "bbs_unavailable"}
     return {"payload": payload, "receipt": stamped}
 
 
@@ -105,7 +106,7 @@ def fetch(provider, base, path, params, *, key=None, opener=urlopen):
                 body_shape = 'non_json'
             receipt = {'provider': provider, 'endpoint': base+path, 'status': exc.code, 'body_shape': body_shape}
             # Never log URL/query/header strings: Odds credentials live in query.
-            if exc.code == 429:
+            if exc.code == 429 or exc.code >= 500:
                 raise ProviderFailure(receipt) from None
             if exc.code >= 500 and attempt == 0:
                 time.sleep(1)
@@ -183,7 +184,7 @@ def capture(target_date, output):
         bbs = bbs_catalogue(target_date, official_games, os.environ.get('BBS_API_KEY'))
         (output / 'bbs.json').write_bytes(encode(bbs)); print(json.dumps(bbs['receipt']))
     except ProviderFailure as exc:
-        if bbs_rate_limited(exc.receipt):
+        if bbs_transient(exc.receipt):
             value = degraded_bbs_capture(exc.receipt)
             (output / 'bbs.json').write_bytes(encode(value))
             print(json.dumps(value['receipt']))
